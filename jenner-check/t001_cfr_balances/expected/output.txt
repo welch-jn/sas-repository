@@ -1,0 +1,10 @@
+                                                   The Jenner System               20:42 Monday, December 14, 2026     1
+
+      Acctg
+      Year                                                             DCF_No   DCF_Pay     PCF_      CFR_
+Obs   Qtr      CUST_CONTR_NR   SETL_PROG_CUST_NM   AGREEMENT_SETL_NR    PayUp      Up     Balance   Balance     RFRSH_DT
+
+ 1    2017Q4       C100            CFR_PLAN               A1             300      110        60        30     2018-12-31
+ 2    2017Q4       C200            STD_PLAN               A2             300       70        45        30     2018-12-31
+ 3    2017Q4       C300            CFR_PLAN               A3             400       80        55        40     2018-12-31
+

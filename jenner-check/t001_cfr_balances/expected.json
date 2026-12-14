@@ -1,0 +1,20 @@
+{
+  "_captured_at": "2026-12-14T20:43:05.080913Z",
+  "_captured_run_id": "r_ef2dd163f38d495d8468fce3591cfd8a",
+  "status": "ok",
+  "exit_code": 1,
+  "log_contains": [
+    "NOTE: Table WORK.CFRANDDCFANDPCFBALANCES created, with 3 rows and 9 columns.",
+    "NOTE: 3 row(s) inserted into snow.CFR_DCF_PCFBALANCES_STAGE_CLONE."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [
+      "Apparent invocation of macro CFR not resolved."
+    ],
+    "runtime_warnings": []
+  }
+}

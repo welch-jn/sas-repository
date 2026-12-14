@@ -1,0 +1,132 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3          /* stand-in for the DB2 warehouse table and the Snowflake library, so the balance query runs on local data */
+4          %let SasDateCurr=21184;
+5          libname IGRP "." ;
+NOTE: Libref IGRP was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_ef2dd163f38d495d8468fce3591cfd8a
+6          libname snow "." ;
+NOTE: Libref SNOW refers to the same physical library as IGRP.
+NOTE: Libref SNOW was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_ef2dd163f38d495d8468fce3591cfd8a
+7          data IGRP.SETTLEMENT_ACCRUAL;
+8            length PRODUCT_NM_TX $20 SETL_PROG_CUST_NM $20 CUST_CONTR_NR $8 AGREEMENT_SETL_NR $8;
+9            input CUST_CONTR_NR $ SETL_PROG_CUST_NM $ AGREEMENT_SETL_NR $ PRODUCT_NM_TX & $20.
+10                 DCF_NO_BEG_BAL_AT DCF_PAY_BEG_BAL_AT PCF_BEG_BAL_AT CFR_BEG_BAL_AT RFRSH_DT :yymmdd10.;
+11           format RFRSH_DT yymmdd10.;
+12           datalines;
+19         ;
+20         run;
+
+NOTE: The data set IGRP.SETTLEMENT_ACCRUAL has 6 observations and 9 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+21         data snow.CFR_DCF_PCFBALANCES_STAGE_CLONE;
+22           length AcctgYearQtr $8 CUST_CONTR_NR $8 SETL_PROG_CUST_NM $20 AGREEMENT_SETL_NR $8;
+23           length DCF_NoPayUp DCF_PayUp PCF_Balance CFR_Balance 8; format RFRSH_DT yymmdd10.; length RFRSH_DT 8;
+24           stop;
+25         run;
+NOTE: Variable AcctgYearQtr is uninitialized.
+NOTE: Variable CUST_CONTR_NR is uninitialized.
+NOTE: Variable SETL_PROG_CUST_NM is uninitialized.
+NOTE: Variable AGREEMENT_SETL_NR is uninitialized.
+NOTE: Variable DCF_NoPayUp is uninitialized.
+NOTE: Variable DCF_PayUp is uninitialized.
+NOTE: Variable PCF_Balance is uninitialized.
+NOTE: Variable CFR_Balance is uninitialized.
+NOTE: Variable RFRSH_DT is uninitialized.
+
+NOTE: The data set SNOW.CFR_DCF_PCFBALANCES_STAGE_CLONE has 0 observations and 9 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+26         PROC SQL;
+27         	CREATE TABLE WORK.CFRandDCFandPCFBalances as
+28         		SELECT
+29         			put(&SasDateCurr.,yyq.) as AcctgYearQtr,
+30         /*			'2017Q1',*/
+31         			CUST_CONTR_NR,
+32         			SETL_PROG_CUST_NM,
+33         /*			AGREEMENT_PLAN_NR,*/
+34         			AGREEMENT_SETL_NR,
+35         			Sum(DCF_NO_BEG_BAL_AT) AS DCF_NoPayUp,
+36         			Sum(DCF_PAY_BEG_BAL_AT) AS DCF_PayUp,
+37         			Sum(PCF_BEG_BAL_AT) AS PCF_Balance,
+38         			Sum(CFR_BEG_BAL_AT) AS CFR_Balance,
+39         			RFRSH_DT
+40         		FROM
+41         		IGRP.SETTLEMENT_ACCRUAL
+42         		WHERE
+43         		((TRIM(UPPER(PRODUCT_NM_TX))="CREDIT LIFE" Or TRIM(UPPER(PRODUCT_NM_TX))="CREDIT DISABILITY" Or TRIM(UPPER(PRODUCT_NM_TX))="DEBT PROTECTION"
+44         			AND SETL_PROG_CUST_NM Like "%CFR%")
+45         		OR
+46         		(TRIM(UPPER(PRODUCT_NM_TX))="CREDIT LIFE" Or TRIM(UPPER(PRODUCT_NM_TX))="CREDIT DISABILITY")
+47         		)
+48         		GROUP BY CUST_CONTR_NR, AGREEMENT_SETL_NR, SETL_PROG_CUST_NM, RFRSH_DT
+49         ;
+50         QUIT;
+WARNING: Apparent invocation of macro CFR not resolved.
+NOTE: Table WORK.CFRANDDCFANDPCFBALANCES created, with 3 rows and 9 columns.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.03 seconds
+      
+
+51
+52         /* -------------------------------------------------------------------- */
+53         /* Put the current date in YYYYQ format into a variable                 */
+54         /* -------------------------------------------------------------------- */
+55         %macro ExtractCurrentYrQtr(rownum=1, VarName1=Acctg_Yr_Qtr);
+56         	data _null_;
+57         		set WORK.CFRandDCFandPCFBalances(obs=&rownum. firstobs=&rownum. keep = &VarName1.);
+58         		call symputx('AcctgYrQtr', &VarName1., "G");
+59         	    stop;
+60         	run;
+61         %mend ExtractCurrentYrQtr;
+62
+63         %ExtractCurrentYrQtr(rownum=1, VarName1=AcctgYearQtr)
+
+NOTE: There were 1 observations read from the data set WORK.CFRANDDCFANDPCFBALANCES.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+64
+65         %put &AcctgYrQtr.;
+2017Q4
+66         %let AcctgYrQtr=%unquote(%str(%'&AcctgYrQtr%'));
+67         %put &AcctgYrQtr.;
+68
+69
+70         proc sql;
+71
+72         /*	 This command will copy new CFR balances from the SAS table to the Snowflake table */
+73         /*   A clone version of the Snowflake table is used in DVLP SAS code                   */
+74         	insert into snow.CFR_DCF_PCFBALANCES_STAGE_CLONE
+75         		select * from work.CFRandDCFandPCFBalances;
+76
+77         quit;
+'2017Q4'
+NOTE: 3 row(s) inserted into snow.CFR_DCF_PCFBALANCES_STAGE_CLONE.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+78         proc print data=snow.CFR_DCF_PCFBALANCES_STAGE_CLONE; run;
+
+NOTE: There were 3 observations read from the data set SNOW.CFR_DCF_PCFBALANCES_STAGE_CLONE.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

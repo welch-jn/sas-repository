@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_cfr_balances",
+  "source_file": "GetStartCFRBalance/getStartCFRBalanceMain.sas",
+  "source_blob_sha": "c534b89bb1ce2614186a0e851f1969d3a130d3ac",
+  "source_commit": "47af7b8e2478ff72567de7bc117f0b891678e035",
+  "notes": "The CFR/DCF/PCF balance query, the ExtractCurrentYrQtr macro and the final INSERT, unchanged; the DB2 and Snowflake libraries are replaced by six sample rows in the autoexec, and a PROC PRINT shows the result."
+}
